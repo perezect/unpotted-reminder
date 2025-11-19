@@ -26,10 +26,12 @@
  */
 package com.unpottedreminder.trackers;
 
-import com.google.common.eventbus.Subscribe;
-import com.unpottedreminder.*;
+import com.unpottedreminder.UnpottedReminderOverlay;
+import com.unpottedreminder.UnpottedReminderStyle;
+import com.unpottedreminder.StyleTracker;
 import com.unpottedreminder.overlays.MagicOverlay;
 
+import lombok.Getter;
 import net.runelite.api.Item;
 import net.runelite.api.ItemID;
 import net.runelite.api.Skill;
@@ -83,12 +85,6 @@ public class MagicTracker extends StyleTracker
         {
             start();
         }
-    }
-
-    @Override
-    protected void onChatMessage(ChatMessage event)
-    {
-
     }
 
     @Override
@@ -151,10 +147,11 @@ public class MagicTracker extends StyleTracker
         return config.magicBoostThreshold();
     }
 
+    // TODO magic needs to ignore the voidwaker case, should probably filter out in the xp drop check
     @Override
-    protected void alertIfShould(Item[] playerItems)
+    protected void alertIfItemsInInventory()
     {
-        if (isStyleTracked() && Arrays.stream(playerItems).anyMatch(item -> 
+        if (isStyleTracked() && Arrays.stream(plugin.playerItems).anyMatch(item -> 
             (((item.getId() == ItemID.IMBUED_HEART || item.getId() == ItemID.SATURATED_HEART) && isHeartAvailable())
                 || MAGIC_POTIONS.contains(item.getId()))))
         {

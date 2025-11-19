@@ -29,18 +29,25 @@ package com.unpottedreminder;
 import lombok.Getter;
 import lombok.extern.slf4j.Slf4j;
 import net.runelite.api.Client;
+import net.runelite.api.GameState;
 import net.runelite.api.Item;
 import net.runelite.api.Player;
 import net.runelite.api.Skill;
+import net.runelite.api.VarPlayer;
+import net.runelite.api.Varbits;
 import net.runelite.api.events.ActorDeath;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GameTick;
+import net.runelite.api.events.StatChanged;
 import net.runelite.api.events.VarbitChanged;
 import net.runelite.client.config.Notification;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
 
 import java.time.Instant;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
 
 import javax.inject.Inject;
 
@@ -100,10 +107,61 @@ public abstract class StyleTracker
     }
 
     @Subscribe
-    public void onConfigChanged(ConfigChanged event)
+    protected void onConfigChanged(ConfigChanged event)
     {
     }
 
+    @Subscribe
+    protected void onStatChanged(StatChanged event)
+    {
+        if(isStyleTracked())
+        {
+            return;
+        }
+        Skill skill = event.getSkill();
+
+        if (isSkill(skill))
+        {   
+            // Pull out main stat change logic, so non-standard stats can leverage it when overriding
+            handleStatChange(event);
+        }
+    }
+
+    protected void handleStatChange(StatChanged event)
+    {
+        Skill skill = event.getSkill();
+
+        // Check boosts
+        int boost = event.getBoostedLevel() - event.getLevel();
+        int boostDiff = boost - plugin.playerBoosts.getOrDefault(skill, 0);
+        plugin.playerBoosts.put(skill, boost);
+
+        if (boostDiff > 0 && boost > getBoostThreshold())
+        {
+            if (boost > getBoostThreshold())
+            {
+                start(); // Start a tracker, clear overlay
+            }
+        }
+        else if (boostDiff == -1 && boost <= getBoostThreshold())
+        {
+            // Boost fell, consider if should stop a tracker
+            // Only alert on single level decreases to avoid firing on Brews
+            // TODO track divines/overloads with varbits
+            alertIfShould();
+        }
+
+        // Check XP gained
+        int xpDiff = event.getXp() - plugin.playerExperience.getOrDefault(skill, -1);
+        plugin.playerExperience.put(skill, event.getXp());
+        if (getExperienceThreshold() > 0 && xpDiff > getExperienceThreshold() && boost <= getBoostThreshold())
+        {
+            // Gained XP in a tracked skill, consider if should stop a tracker
+            alertIfShould();
+        }
+    }
+
+    // Clear any active trackers on death
     @Subscribe
     protected void onActorDeath(ActorDeath event)
     {
@@ -124,14 +182,6 @@ public abstract class StyleTracker
         }
     }
 
-    @Subscribe
-    protected void onVarbitChanged(VarbitChanged event) {
-    }
-
-    @Subscribe
-    protected void onChatMessage(ChatMessage event) {
-    }
-
     // Run this after the plugin's main game tick to reset a tracker
     @Subscribe(priority = -1)
     protected void onGameTick(GameTick ignored) {
@@ -140,6 +190,20 @@ public abstract class StyleTracker
         } else if (isExpired() || client.getTickCount() > finalTick) {
             reset();
         }
+    }
+
+    protected void alertIfShould()
+    {
+        if (client.getGameState() != GameState.LOGGED_IN)
+            return;
+
+        if (!client.isInInstancedRegion() && config.onlyInInstances())
+            return;
+
+        if (!plugin.interactingShouldAlert())
+            return;
+
+        alertIfItemsInInventory();
     }
 
     // Abstract methods - TODO decouple XP logic from trackers to support antifires/venoms
@@ -218,7 +282,7 @@ public abstract class StyleTracker
      * Checks if the conditions for alerting are met for the tracker
      */
 
-    protected abstract void alertIfShould(Item[] playerItems);
+    protected abstract void alertIfItemsInInventory();
 
     /**
      * Returns the config key for the reminder style for this tracker.

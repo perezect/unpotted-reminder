@@ -88,25 +88,17 @@ public class UnpottedReminderPlugin extends Plugin
     @Inject
     protected ClientThread clientThread;
 
-    protected Item[] playerItems;
+    public Item[] playerItems;
 
     private List<String> blacklisted = new ArrayList<>();
     private List<String> whitelisted = new ArrayList<>();
     
     private int potionLastDrankGameCycle;
-    
-    private static final int IMBUED_HEART_GRAPHIC = 1316;
-    private static final int SATURATED_HEART_GRAPHIC = 2287;
-
-    private static final List<Integer> DEFENSIVE_CASTING_WEAPONTYPES = List.of(18, 21);
-    private static final List<Integer> RANGED_WEAPONTYPES = List.of(3, 5, 6, 7, 19);
-    private static final List<Integer> POWERED_STAFF_WEAPONTYPES = List.of(23, 24);
-    private static final Integer ATTACK_STYLE_DEFENSIVE = 3;
 
     private final List<Skill> trackedSkills = List.of(Skill.ATTACK, Skill.STRENGTH, Skill.DEFENCE, Skill.RANGED, Skill.MAGIC);
 
-    private final EnumMap<Skill, Integer> playerExperience = new EnumMap<>(Skill.class);
-    private final EnumMap<Skill, Integer> playerBoosts = new EnumMap<>(Skill.class);
+    public final EnumMap<Skill, Integer> playerExperience = new EnumMap<>(Skill.class);
+    public final EnumMap<Skill, Integer> playerBoosts = new EnumMap<>(Skill.class);
 
     @Provides
     UnpottedReminderConfig getConfig(ConfigManager configManager)
@@ -201,53 +193,6 @@ public class UnpottedReminderPlugin extends Plugin
         }
     }
 
-    // TODO: pull logic into styletracker class and just share the inventory object
-    // TODO: filter out stat regeneration; right now it alerts if a lowered stat restores below the threshold
-    @Subscribe
-    public void onStatChanged(StatChanged event)
-    {
-        Skill skill = event.getSkill();
-
-        if (Skill.DEFENCE.equals(skill))
-            skill = getPrimarySkillForDefensive();
-
-        for (StyleTracker tracker : styleTrackers)
-        {
-            if(!tracker.isStyleTracked())
-            {
-                continue;
-            }
-            if (tracker.isSkill(skill))
-            {
-                int xpDiff = event.getXp() - playerExperience.getOrDefault(skill, -1);
-                int boost = event.getBoostedLevel() - event.getLevel();
-
-                playerBoosts.put(skill, boost);
-                playerExperience.put(skill, event.getXp());
-
-                if (tracker.getExperienceThreshold() > 0 && xpDiff > tracker.getExperienceThreshold())
-                {
-                    continue;
-                }
-                if (playerBoosts.getOrDefault(skill, -1) > tracker.getBoostThreshold())
-                {
-                    continue;
-                }
-                // Placeholder fix to address salts triggering alarms
-                if (client.getGameCycle() == potionLastDrankGameCycle)
-                {
-                    continue;
-                }
-
-                // Maintain interactions + inventory globally to reduce footprint
-                if (checkGlobalAlertRestrictions())
-                {
-                    tracker.alertIfShould(playerItems);
-                }
-            }
-        }
-    }
-
     /*
      * Track tracker expirations
      * 
@@ -288,50 +233,27 @@ public class UnpottedReminderPlugin extends Plugin
         }
     }
 
-    @Subscribe
-    public void onChatMessage(ChatMessage event)
-    {
-        String msg = Text.removeTags(event.getMessage());
-        // Clear overlays when taking a potion
-        // Naive way to clear overlays TODO: use varbits to monitor this within trackers
-        if (msg.contains("You drink some of your") || msg.contains("You crush the salts"))
-        {
-            potionLastDrankGameCycle = client.getGameCycle();
-            for (StyleTracker tracker : styleTrackers)
-            {
-                if (tracker.isStyleTracked())
-                {
-                    overlayFactory.removeOverlay(tracker);
-                    tracker.reset();
-                }
-            }
-        }
-    }
+    // @Subscribe
+    // public void onChatMessage(ChatMessage event)
+    // {
+    //     String msg = Text.removeTags(event.getMessage());
+    //     // Clear overlays when taking a potion
+    //     // Naive way to clear overlays TODO: use varbits to monitor this within trackers
+    //     if (msg.contains("You drink some of your") || msg.contains("You crush the salts"))
+    //     {
+    //         potionLastDrankGameCycle = client.getGameCycle();
+    //         for (StyleTracker tracker : styleTrackers)
+    //         {
+    //             if (tracker.isStyleTracked())
+    //             {
+    //                 overlayFactory.removeOverlay(tracker);
+    //                 tracker.reset();
+    //             }
+    //         }
+    //     }
+    // }
 
-    private boolean checkGlobalAlertRestrictions()
-    {
-        if (client.getGameState() != GameState.LOGGED_IN)
-            return false;
-
-        if (!client.isInInstancedRegion() && config.onlyInInstances())
-            return false;
-
-        if (!interactingShouldAlert())
-            return false;
-
-        return true;
-    }
-
-    private Skill getPrimarySkillForDefensive()
-    {
-        if (usingDefensiveMagic())
-            return Skill.MAGIC;
-        if (usingDefensiveRanged())
-            return Skill.RANGED;
-        return Skill.STRENGTH;
-    }
-
-    private boolean interactingShouldAlert()
+    protected boolean interactingShouldAlert()
     {
         String interactingName = client.getLocalPlayer().getInteracting() != null
                 ? client.getLocalPlayer().getInteracting().getName() : null;
@@ -347,28 +269,6 @@ public class UnpottedReminderPlugin extends Plugin
 
             return isWhitelisted && !isBlackListed;
         }
-    }
-
-    private boolean usingDefensiveMagic()
-    {
-        int defensiveCasting = client.getVarbitValue(Varbits.DEFENSIVE_CASTING_MODE);
-        int currentAttackStyleVarbit = client.getVarpValue(VarPlayer.ATTACK_STYLE);
-        int equippedWeaponTypeVarbit = client.getVarbitValue(Varbits.EQUIPPED_WEAPON_TYPE);
-
-        if (POWERED_STAFF_WEAPONTYPES.contains(equippedWeaponTypeVarbit) && ATTACK_STYLE_DEFENSIVE == currentAttackStyleVarbit)
-        {
-            return true;
-        }
-
-        return (DEFENSIVE_CASTING_WEAPONTYPES.contains(equippedWeaponTypeVarbit) && defensiveCasting == 1);
-    }
-
-    private boolean usingDefensiveRanged()
-    {
-        int currentAttackStyleVarbit = client.getVarpValue(VarPlayer.ATTACK_STYLE);
-        int equippedWeaponTypeVarbit = client.getVarbitValue(Varbits.EQUIPPED_WEAPON_TYPE);
-
-        return (RANGED_WEAPONTYPES.contains(equippedWeaponTypeVarbit) && ATTACK_STYLE_DEFENSIVE == currentAttackStyleVarbit);
     }
 
     private List<String> splitList(String list)

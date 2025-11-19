@@ -26,7 +26,9 @@
  */
 package com.unpottedreminder.trackers;
 
-import com.unpottedreminder.*;
+import com.unpottedreminder.UnpottedReminderOverlay;
+import com.unpottedreminder.UnpottedReminderStyle;
+import com.unpottedreminder.StyleTracker;
 import com.unpottedreminder.overlays.RangedOverlay;
 
 import net.runelite.api.Item;
@@ -124,9 +126,9 @@ public class RangedTracker extends StyleTracker
     }
 
     @Override
-    protected void alertIfShould(Item[] playerItems)
+    protected void alertIfItemsInInventory()
     {
-        if (isStyleTracked() && Arrays.stream(playerItems).anyMatch(item -> RANGED_POTIONS.contains(item.getId())))
+        if (isStyleTracked() && Arrays.stream(plugin.playerItems).anyMatch(item -> RANGED_POTIONS.contains(item.getId())))
         {
             stop(); // flags the tracker as expired, triggering an overlay
         }
