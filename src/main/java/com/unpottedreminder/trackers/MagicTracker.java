@@ -26,6 +26,7 @@
  */
 package com.unpottedreminder.trackers;
 
+import com.unpottedreminder.PotableItemIds;
 import com.unpottedreminder.UnpottedReminderOverlay;
 import com.unpottedreminder.UnpottedReminderStyle;
 import com.unpottedreminder.StyleTracker;
@@ -38,6 +39,7 @@ import net.runelite.api.Skill;
 import net.runelite.api.Varbits;
 import net.runelite.api.events.ChatMessage;
 import net.runelite.api.events.GraphicChanged;
+import net.runelite.api.gameval.VarbitID;
 import net.runelite.client.config.Notification;
 
 import java.util.Arrays;
@@ -60,22 +62,22 @@ public class MagicTracker extends StyleTracker
     }
 
     // TODO: swap away from deprecated ItemID type
-    private static final Set<Integer> MAGIC_POTIONS = new HashSet<>(Arrays.asList(
-        ItemID.MAGIC_POTION4, ItemID.MAGIC_POTION3, ItemID.MAGIC_POTION2, ItemID.MAGIC_POTION1,
-        ItemID.BATTLEMAGE_POTION4, ItemID.BATTLEMAGE_POTION3, ItemID.BATTLEMAGE_POTION2, ItemID.BATTLEMAGE_POTION1,
-        ItemID.DIVINE_MAGIC_POTION4, ItemID.DIVINE_MAGIC_POTION3, ItemID.DIVINE_MAGIC_POTION2, ItemID.DIVINE_MAGIC_POTION1,
-        ItemID.DIVINE_BATTLEMAGE_POTION4, ItemID.DIVINE_BATTLEMAGE_POTION3, ItemID.DIVINE_BATTLEMAGE_POTION2, ItemID.DIVINE_BATTLEMAGE_POTION1,
-        ItemID.ANCIENT_BREW4, ItemID.ANCIENT_BREW3, ItemID.ANCIENT_BREW2, ItemID.ANCIENT_BREW1,
-        ItemID.FORGOTTEN_BREW4, ItemID.FORGOTTEN_BREW3, ItemID.FORGOTTEN_BREW2, ItemID.FORGOTTEN_BREW1,
-        ItemID.SMELLING_SALTS_2, ItemID.SMELLING_SALTS_1,
-        ItemID.OVERLOAD_4, ItemID.OVERLOAD_3, ItemID.OVERLOAD_2, ItemID.OVERLOAD_1,
-        ItemID.OVERLOAD_4_20996, ItemID.OVERLOAD_3_20995, ItemID.OVERLOAD_2_20994, ItemID.OVERLOAD_1_20993));
+    // private static final Set<Integer> MAGIC_POTIONS = new HashSet<>(Arrays.asList(
+    //     ItemID.MAGIC_POTION4, ItemID.MAGIC_POTION3, ItemID.MAGIC_POTION2, ItemID.MAGIC_POTION1,
+    //     ItemID.BATTLEMAGE_POTION4, ItemID.BATTLEMAGE_POTION3, ItemID.BATTLEMAGE_POTION2, ItemID.BATTLEMAGE_POTION1,
+    //     ItemID.DIVINE_MAGIC_POTION4, ItemID.DIVINE_MAGIC_POTION3, ItemID.DIVINE_MAGIC_POTION2, ItemID.DIVINE_MAGIC_POTION1,
+    //     ItemID.DIVINE_BATTLEMAGE_POTION4, ItemID.DIVINE_BATTLEMAGE_POTION3, ItemID.DIVINE_BATTLEMAGE_POTION2, ItemID.DIVINE_BATTLEMAGE_POTION1,
+    //     ItemID.ANCIENT_BREW4, ItemID.ANCIENT_BREW3, ItemID.ANCIENT_BREW2, ItemID.ANCIENT_BREW1,
+    //     ItemID.FORGOTTEN_BREW4, ItemID.FORGOTTEN_BREW3, ItemID.FORGOTTEN_BREW2, ItemID.FORGOTTEN_BREW1,
+    //     ItemID.SMELLING_SALTS_2, ItemID.SMELLING_SALTS_1,
+    //     ItemID.OVERLOAD_4, ItemID.OVERLOAD_3, ItemID.OVERLOAD_2, ItemID.OVERLOAD_1,
+    //     ItemID.OVERLOAD_4_20996, ItemID.OVERLOAD_3_20995, ItemID.OVERLOAD_2_20994, ItemID.OVERLOAD_1_20993));
     private static final int IMBUED_HEART_GRAPHIC = 1316;
     private static final int SATURATED_HEART_GRAPHIC = 2287;
 
     private boolean isHeartAvailable()
     {
-        return client.getVarbitValue(Varbits.IMBUED_HEART_COOLDOWN) == 0;
+        return client.getVarbitValue(VarbitID.IMBUED_HEART_TIMER) == 0;
     }
 
     protected void onGraphicChanged(GraphicChanged event)
@@ -153,7 +155,7 @@ public class MagicTracker extends StyleTracker
     {
         if (isStyleTracked() && Arrays.stream(plugin.playerItems).anyMatch(item -> 
             (((item.getId() == ItemID.IMBUED_HEART || item.getId() == ItemID.SATURATED_HEART) && isHeartAvailable())
-                || MAGIC_POTIONS.contains(item.getId()))))
+                || PotableItemIds.MAGIC_POTIONS.contains(item.getId()))))
         {
             stop(); // flags the tracker as expired, triggering an overlay
         }
